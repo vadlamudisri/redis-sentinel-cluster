@@ -1,0 +1,17 @@
+[Unit]
+Description=Sentinel-SPORT
+Wants=basic.target
+After=basic.target network.target
+
+
+[Service]
+Restart=always
+RestartSec=3
+Type=forking
+User=redis
+Group=redis
+PIDFile=/etc/redis/sentinel-SPORT.pid
+ExecStart=/usr/bin/redis-sentinel  /etc/redis/sentinel-SPORT.conf
+
+[Install]
+WantedBy=multi-user.target

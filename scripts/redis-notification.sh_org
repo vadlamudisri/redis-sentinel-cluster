@@ -1,0 +1,61 @@
+#!/bin/bash
+
+# Configuration
+SENTINEL_HOST="localhost"
+SENTINEL_PORT=26379
+LOG_FILE="/var/ig/logs/redis/sentinel.log"
+EMAIL_TO="user@example.com"
+EMAIL_SUBJECT="Redis Sentinel Notification"
+EMAIL_FROM="Ops Support"
+
+# Function to send email notification
+send_email() {
+    local subject=$1
+    local body=$2
+
+    echo -e "Subject:${subject}\nFrom:${EMAIL_FROM}\nTo:${EMAIL_TO}\n\n${body}" | sendmail -t
+}
+
+# Function to log event to a file
+log_event() {
+    local event=$1
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - ${event}" >> ${LOG_FILE}
+}
+
+# Function to handle events and notifications
+handle_event() {
+    local event_type=$1
+    local event_data=$2
+
+    case ${event_type} in
+        "+switch-master")
+            log_event "Master switch detected: ${event_data}"
+            #send_email "Master switch detected" "A master switch event occurred: ${event_data}"
+            echo "A master switch event occurred: ${event_data}" |mailx -s  "Master switch detected" ${EMAIL_TO}
+            ;;
+        "+failover-end")
+            log_event "Failover completed: ${event_data}"
+            #send_email "Failover completed" "A failover event was completed: ${event_data}"
+            echo "A failover event was completed: ${event_data}" |mailx -s  "Failover Completed" ${EMAIL_TO}
+            ;;
+        *)
+            log_event "Unhandled event: ${event_type} ${event_data}"
+            ;;
+    esac
+}
+
+# Main function to subscribe to Sentinel events and trigger notifications
+listen_to_sentinel() {
+    echo "Listening for Redis Sentinel events..."
+
+    redis-cli -h ${SENTINEL_HOST} -p ${SENTINEL_PORT} --csv psubscribe "+switch-master" "+failover-end" | while IFS=',' read -r psubscribe channel event_type event_data
+    do
+        event_type=$(echo ${event_type} | tr -d '"')
+        event_data=$(echo ${event_data} | tr -d '"')
+        handle_event "${event_type}" "${event_data}"
+    done
+}
+
+# Start listening to Redis Sentinel events
+listen_to_sentinel
+
